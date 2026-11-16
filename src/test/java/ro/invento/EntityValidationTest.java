@@ -30,16 +30,21 @@ class EntityValidationTest extends DomainTestSupport {
             Arguments.of(new Store(null, "Magazin", "Adresa"), "id"),
             Arguments.of(new Store(id, " ", "Adresa"), "name"),
             Arguments.of(new Store(id, "Magazin", ""), "address"),
+            Arguments.of(new Distributor(null, "Dist", "mail@test.ro"), "id"),
+            Arguments.of(new Distributor(id, " ", "mail@test.ro"), "name"),
+            Arguments.of(new Distributor(id, "Dist", ""), "contact"),
             Arguments.of(new User(null, "User", Role.ADMINISTRATOR, null), "id"),
             Arguments.of(new User(id, " ", Role.ADMINISTRATOR, null), "name"),
             Arguments.of(new User(id, "User", null, null), "role"),
             Arguments.of(new User(id, "User", Role.MANAGER, null), "storeAssignmentValid"),
             Arguments.of(new User(id, "User", Role.CASHIER, null), "storeAssignmentValid"),
-            Arguments.of(new User(id, "User", Role.DISTRIBUTOR, id), "storeAssignmentValid"),
+            Arguments.of(new User(id, "User", Role.ADMINISTRATOR, id), "storeAssignmentValid"),
             Arguments.of(new ItemRequest(null, 1), "productId"),
             Arguments.of(new ItemRequest(id, 0), "quantity"),
             Arguments.of(new DeliveryLine(product, -1), "quantity"),
             Arguments.of(new DeliveryLine(null, 1), "product"),
+            Arguments.of(new TransferLine(product, 0), "quantity"),
+            Arguments.of(new TransferLine(null, 1), "product"),
             Arguments.of(new SaleLine(product, 0, Money.of("1.00")), "quantity"),
             Arguments.of(new SaleLine(product, 1, null), "unitPrice"),
             Arguments.of(new StoreStock(store, product, -1, 0), "quantity"),
@@ -59,6 +64,7 @@ class EntityValidationTest extends DomainTestSupport {
     @Test
     void acceptsValidEntitiesAndZeroStock() {
         assertThat(validation.validate(coffee)).isSameAs(coffee);
+        assertThatCode(() -> validation.validate(distributor)).doesNotThrowAnyException();
         assertThatCode(() -> validation.validate(new StoreStock(storeA, coffee, 0, 0))).doesNotThrowAnyException();
         assertThatCode(() -> validation.validate(managerA)).doesNotThrowAnyException();
         assertThatCode(() -> validation.validate(Money.of("0.00"))).doesNotThrowAnyException();

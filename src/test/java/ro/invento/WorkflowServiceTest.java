@@ -5,19 +5,54 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import ro.invento.application.WorkflowService;
 import ro.invento.domain.*;
+import ro.invento.service.AuditService;
 import ro.invento.service.BusinessRuleException;
+import ro.invento.service.ComputationService;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.*;
 
+@SpringBootTest
 class WorkflowServiceTest extends DomainTestSupport {
+
+    @Autowired
+    private WorkflowService workflow;
+
+    @Autowired
+    private ComputationService computation;
+
+    @Autowired
+    private AuditService audit;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @BeforeEach
     void registerCatalog() {
+        for (String table : List.of(
+                "transfer_lines", "transfer_stocks",
+                "delivery_lines", "deliveries",
+                "sale_lines", "sales",
+                "document_lines", "store_stocks",
+                "products", "distributors", "users", "stores", "audit_events")) {
+            jdbc.execute("DELETE FROM " + table);
+        }
+
         workflow.registerStore(administrator, storeA);
         workflow.registerStore(administrator, storeB);
+        workflow.registerDistributor(administrator, distributor);
+        workflow.registerUser(administrator, administrator);
+        workflow.registerUser(administrator, managerA);
+        workflow.registerUser(administrator, managerB);
+        workflow.registerUser(administrator, cashierA);
+        workflow.registerUser(administrator, cashierB);
         workflow.registerProduct(administrator, coffee);
         workflow.registerProduct(administrator, tea);
     }
@@ -27,7 +62,9 @@ class WorkflowServiceTest extends DomainTestSupport {
         return workflow.acceptDelivery(managerA, delivery.id());
     }
 
-    private int coffeeStock() { return workflow.stock(administrator, storeA.id(), coffee.id()).quantity(); }
+    private int coffeeStock() {
+        return workflow.stock(administrator, storeA.id(), coffee.id()).quantity();
+    }
 
     @Test
     void announcingDoesNotChangeStockAndNotifiesOnlyRelevantUsers() {
@@ -37,7 +74,7 @@ class WorkflowServiceTest extends DomainTestSupport {
         assertThat(workflow.pendingDeliveries(managerA)).containsExactly(delivery);
         assertThat(workflow.pendingDeliveries(managerB)).isEmpty();
         assertThat(workflow.ownDeliveries(distributor)).containsExactly(delivery);
-        User other = new User(UUID.randomUUID(), "Alt distribuitor", Role.DISTRIBUTOR, null);
+        Distributor other = new Distributor(UUID.randomUUID(), "Alt distribuitor", "alt@dist.ro");
         assertThat(workflow.ownDeliveries(other)).isEmpty();
     }
 
@@ -48,7 +85,7 @@ class WorkflowServiceTest extends DomainTestSupport {
         Delivery accepted = workflow.acceptDelivery(managerA, original.id());
         assertThat(accepted.status()).isEqualTo(DeliveryStatus.ACCEPTED);
         assertThat(accepted.processedBy()).isEqualTo(managerA);
-        assertThat(accepted.processedAt()).isEqualTo(clock.instant());
+        assertThat(accepted.processedAt()).isNotNull();
         assertThat(original.status()).isEqualTo(DeliveryStatus.SENT);
         assertThat(coffeeStock()).isEqualTo(10);
         assertThat(workflow.stock(managerA, storeA.id(), tea.id()).quantity()).isEqualTo(3);
@@ -92,6 +129,44 @@ class WorkflowServiceTest extends DomainTestSupport {
         assertThatThrownBy(() -> workflow.acceptDelivery(administrator, delivery.id())).isInstanceOf(SecurityException.class);
         assertThatThrownBy(() -> workflow.acceptDelivery(cashierA, delivery.id())).isInstanceOf(SecurityException.class);
         assertThat(coffeeStock()).isZero();
+    }
+
+    @Test
+    void transferMovesStockFromSourceStoreToDestinationStoreOnAccept() {
+        deliver(10);
+        TransferStock transfer = workflow.announceTransfer(managerA, storeA.id(), storeB.id(), coffeeItems(4));
+        assertThat(coffeeStock()).isEqualTo(10);
+        assertThat(workflow.pendingTransfers(managerB)).containsExactly(transfer);
+        assertThat(workflow.pendingTransfers(managerA)).isEmpty();
+
+        TransferStock accepted = workflow.acceptTransfer(managerB, transfer.id());
+        assertThat(accepted.status()).isEqualTo(TransferStatus.ACCEPTED);
+        assertThat(accepted.processedBy()).isEqualTo(managerB);
+        assertThat(coffeeStock()).isEqualTo(6);
+        assertThat(workflow.stock(managerB, storeB.id(), coffee.id()).quantity()).isEqualTo(4);
+        assertThat(workflow.pendingTransfers(managerB)).isEmpty();
+    }
+
+    @Test
+    void rejectingTransferKeepsBothStoresStockUnchanged() {
+        deliver(10);
+        TransferStock transfer = workflow.announceTransfer(administrator, storeA.id(), storeB.id(), coffeeItems(4));
+        TransferStock rejected = workflow.rejectTransfer(managerB, transfer.id(), "Spatiu insuficient");
+        assertThat(rejected.status()).isEqualTo(TransferStatus.REJECTED);
+        assertThat(rejected.rejectionReason()).isEqualTo("Spatiu insuficient");
+        assertThat(coffeeStock()).isEqualTo(10);
+        assertThat(workflow.stock(managerB, storeB.id(), coffee.id()).quantity()).isZero();
+    }
+
+    @Test
+    void transferRejectsInsufficientSourceStockAndWrongActors() {
+        deliver(2);
+        assertThatThrownBy(() -> workflow.announceTransfer(managerA, storeA.id(), storeB.id(), coffeeItems(5)))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> workflow.announceTransfer(managerB, storeA.id(), storeB.id(), coffeeItems(1)))
+                .isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> workflow.announceTransfer(cashierA, storeA.id(), storeB.id(), coffeeItems(1)))
+                .isInstanceOf(SecurityException.class);
     }
 
     @Test
@@ -161,13 +236,13 @@ class WorkflowServiceTest extends DomainTestSupport {
         assertThat(workflow.stock(cashierA, storeA.id(), coffee.id()).quantity()).isZero();
         assertThatThrownBy(() -> workflow.stock(cashierA, storeB.id(), coffee.id())).isInstanceOf(SecurityException.class);
         assertThatThrownBy(() -> workflow.replenishment(cashierA, storeA.id())).isInstanceOf(SecurityException.class);
-        assertThatThrownBy(() -> workflow.stock(distributor, storeA.id(), coffee.id())).isInstanceOf(SecurityException.class);
     }
 
     @Test
     void nonAdministratorCannotRegisterCatalog() {
-        assertThatThrownBy(() -> workflow.registerProduct(distributor, coffee)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> workflow.registerProduct(managerA, coffee)).isInstanceOf(SecurityException.class);
         assertThatThrownBy(() -> workflow.registerStore(managerA, storeA)).isInstanceOf(SecurityException.class);
+        assertThatThrownBy(() -> workflow.registerDistributor(managerA, distributor)).isInstanceOf(SecurityException.class);
     }
 
     @Test

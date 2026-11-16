@@ -1,8 +1,50 @@
 package ro.invento.domain;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 
-public record SaleLine(@NotNull @Valid Product product, @Positive int quantity,
-                       @NotNull @Valid Money unitPrice) { }
+@Entity
+@Table(name = "sale_lines")
+public class SaleLine extends DocumentLine {
+
+    @NotNull
+    @Valid
+    @Convert(converter = MoneyConverter.class)
+    @Column(precision = 12, scale = 2, nullable = false)
+    private Money unitPrice;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sale_id")
+    private Sale sale;
+
+    protected SaleLine() {
+    }
+
+    public SaleLine(Product product, int quantity, Money unitPrice) {
+        super(product, quantity);
+        this.unitPrice = unitPrice;
+    }
+
+    public Money unitPrice() {
+        return unitPrice;
+    }
+
+    public Money getUnitPrice() {
+        return unitPrice;
+    }
+
+    void setSale(Sale sale) {
+        this.sale = sale;
+    }
+
+    public Sale getSale() {
+        return sale;
+    }
+}

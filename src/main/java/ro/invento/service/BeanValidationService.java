@@ -2,8 +2,10 @@ package ro.invento.service;
 
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
+import org.springframework.stereotype.Service;
 import java.util.Objects;
 
+@Service
 public final class BeanValidationService implements ValidationService {
     private final Validator validator;
 

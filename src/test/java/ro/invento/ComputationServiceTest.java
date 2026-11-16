@@ -4,11 +4,23 @@ import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import ro.invento.domain.*;
+import ro.invento.factory.SaleFactory;
+import ro.invento.service.ComputationService;
 import java.util.List;
 import static org.assertj.core.api.Assertions.*;
 
+@SpringBootTest
 class ComputationServiceTest extends DomainTestSupport {
+
+    @Autowired
+    private ComputationService computation;
+
+    @Autowired
+    private SaleFactory saleFactory;
+
     @Test
     void calculatesLineTotalWithoutFloatingPointLoss() {
         assertThat(computation.lineTotal(new SaleLine(coffee, 3, Money.of("0.10"))).amount())
