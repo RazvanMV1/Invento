@@ -1,5 +1,10 @@
 package ro.invento.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -26,52 +31,66 @@ import java.util.UUID;
 @Entity
 @Table(name = "transfer_stocks")
 @EntityListeners(DocumentLifecycleListener.class)
+@JsonRootName("transferStock")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class TransferStock {
 
     @Id
     @NotNull
+    @JsonProperty("id")
     private UUID id;
 
     @NotNull
     @Valid
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "source_store_id", nullable = false)
+    @JsonProperty("sourceStore")
     private Store sourceStore;
 
     @NotNull
     @Valid
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "destination_store_id", nullable = false)
+    @JsonProperty("destinationStore")
     private Store destinationStore;
 
     @NotNull
     @Valid
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "requested_by_id", nullable = false)
+    @JsonProperty("requestedBy")
     private User requestedBy;
 
     @NotEmpty
     @OneToMany(mappedBy = "transferStock", fetch = FetchType.EAGER, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference("transfer-lines")
+    @JsonProperty("lines")
     private List<@NotNull @Valid TransferLine> lines = new ArrayList<>();
 
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    @JsonProperty("status")
     private TransferStatus status;
 
     @NotNull
     @Column(nullable = false)
+    @JsonProperty("createdAt")
     private Instant createdAt;
 
+    @JsonProperty("updatedAt")
     private Instant updatedAt;
 
+    @JsonProperty("processedAt")
     private Instant processedAt;
 
     @Valid
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "processed_by_id")
+    @JsonProperty("processedBy")
     private User processedBy;
 
+    @JsonProperty("rejectionReason")
     private String rejectionReason;
 
     protected TransferStock() {
@@ -84,6 +103,15 @@ public class TransferStock {
         this.sourceStore = sourceStore;
         this.destinationStore = destinationStore;
         this.requestedBy = requestedBy;
+        setLines(lines);
+        this.status = status;
+        this.createdAt = createdAt;
+        this.processedAt = processedAt;
+        this.processedBy = processedBy;
+        this.rejectionReason = rejectionReason;
+    }
+
+    protected void setLines(List<TransferLine> lines) {
         this.lines = new ArrayList<>();
         if (lines != null) {
             for (TransferLine line : lines) {
@@ -93,11 +121,6 @@ public class TransferStock {
                 this.lines.add(line);
             }
         }
-        this.status = status;
-        this.createdAt = createdAt;
-        this.processedAt = processedAt;
-        this.processedBy = processedBy;
-        this.rejectionReason = rejectionReason;
     }
 
     public void process(User manager, TransferStatus newStatus, Instant processedAt, String reason) {
@@ -118,12 +141,14 @@ public class TransferStock {
         this.updatedAt = now;
     }
 
+    @JsonIgnore
     @AssertTrue(message = "Source and destination stores must be different")
     public boolean isStoresDistinct() {
         return sourceStore == null || destinationStore == null
                 || !Objects.equals(sourceStore.id(), destinationStore.id());
     }
 
+    @JsonIgnore
     @AssertTrue(message = "Transfer must be initiated by an administrator or source store manager")
     public boolean isRequesterValid() {
         if (requestedBy == null) return true;
@@ -132,6 +157,7 @@ public class TransferStock {
                 && Objects.equals(sourceStore.id(), requestedBy.storeId());
     }
 
+    @JsonIgnore
     @AssertTrue(message = "A product may appear only once in a transfer")
     public boolean isProductListUnique() {
         if (lines == null) return true;
@@ -141,6 +167,7 @@ public class TransferStock {
         return ids.stream().distinct().count() == ids.size();
     }
 
+    @JsonIgnore
     @AssertTrue(message = "Transfer processing data must match its status and destination")
     public boolean isProcessingConsistent() {
         if (status == null) return true;

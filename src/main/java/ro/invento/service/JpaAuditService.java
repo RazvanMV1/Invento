@@ -1,11 +1,9 @@
-package ro.invento.infrastructure.audit;
+package ro.invento.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ro.invento.domain.AuditEventEntity;
 import ro.invento.infrastructure.repository.AuditEventRepository;
-import ro.invento.service.AuditEvent;
-import ro.invento.service.AuditService;
 import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
@@ -35,4 +33,3 @@ public class JpaAuditService implements AuditService {
                 .toList();
     }
 }
-

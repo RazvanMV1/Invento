@@ -1,5 +1,8 @@
 package ro.invento.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -19,30 +22,37 @@ import java.util.UUID;
         name = "store_stocks",
         uniqueConstraints = @UniqueConstraint(columnNames = {"store_id", "product_id"})
 )
+@JsonRootName("storeStock")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class StoreStock {
 
     @Id
     @NotNull
+    @JsonProperty("id")
     private UUID id;
 
     @NotNull
     @Valid
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "store_id", nullable = false)
+    @JsonProperty("store")
     private Store store;
 
     @NotNull
     @Valid
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "product_id", nullable = false)
+    @JsonProperty("product")
     private Product product;
 
     @PositiveOrZero
     @Column(nullable = false)
+    @JsonProperty("quantity")
     private int quantity;
 
     @PositiveOrZero
     @Column(nullable = false)
+    @JsonProperty("minimumQuantity")
     private int minimumQuantity;
 
     protected StoreStock() {

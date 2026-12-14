@@ -1,5 +1,10 @@
 package ro.invento.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,32 +29,41 @@ import java.util.UUID;
 @Entity
 @Table(name = "sales")
 @EntityListeners(DocumentLifecycleListener.class)
+@JsonRootName("sale")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Sale {
 
     @Id
     @NotNull
+    @JsonProperty("id")
     private UUID id;
 
     @NotNull
     @Valid
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "store_id", nullable = false)
+    @JsonProperty("store")
     private Store store;
 
     @NotNull
     @Valid
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "cashier_id", nullable = false)
+    @JsonProperty("cashier")
     private User cashier;
 
     @NotEmpty
     @OneToMany(mappedBy = "sale", fetch = FetchType.EAGER, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonManagedReference("sale-lines")
+    @JsonProperty("lines")
     private List<@NotNull @Valid SaleLine> lines = new ArrayList<>();
 
     @NotNull
     @Column(nullable = false)
+    @JsonProperty("createdAt")
     private Instant createdAt;
 
+    @JsonProperty("updatedAt")
     private Instant updatedAt;
 
     protected Sale() {
@@ -59,6 +73,11 @@ public class Sale {
         this.id = id;
         this.store = store;
         this.cashier = cashier;
+        setLines(lines);
+        this.createdAt = createdAt;
+    }
+
+    protected void setLines(List<SaleLine> lines) {
         this.lines = new ArrayList<>();
         if (lines != null) {
             for (SaleLine line : lines) {
@@ -68,7 +87,6 @@ public class Sale {
                 this.lines.add(line);
             }
         }
-        this.createdAt = createdAt;
     }
 
     void markPersisted(Instant now) {
@@ -82,12 +100,14 @@ public class Sale {
         this.updatedAt = now;
     }
 
+    @JsonIgnore
     @AssertTrue(message = "Cashier must belong to the sale store")
     public boolean isCashierValid() {
         return cashier == null || store == null || (cashier.role() == Role.CASHIER
                 && Objects.equals(store.id(), cashier.storeId()));
     }
 
+    @JsonIgnore
     @AssertTrue(message = "A product may appear only once in a sale")
     public boolean isProductListUnique() {
         if (lines == null) return true;

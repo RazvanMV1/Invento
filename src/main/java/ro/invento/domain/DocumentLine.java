@@ -1,5 +1,7 @@
 package ro.invento.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -18,23 +20,28 @@ import java.util.UUID;
 @Entity
 @Table(name = "document_lines")
 @Inheritance(strategy = InheritanceType.JOINED)
+@JsonIgnoreProperties(ignoreUnknown = true)
 public abstract class DocumentLine {
 
     @Id
     @NotNull
+    @JsonProperty("id")
     private UUID id;
 
     @NotNull
     @Valid
     @ManyToOne(optional = false, fetch = FetchType.EAGER)
     @JoinColumn(name = "product_id", nullable = false)
+    @JsonProperty("product")
     private Product product;
 
     @Positive
     @Column(nullable = false)
+    @JsonProperty("quantity")
     private int quantity;
 
     protected DocumentLine() {
+        this.id = UUID.randomUUID();
     }
 
     protected DocumentLine(Product product, int quantity) {

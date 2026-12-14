@@ -1,5 +1,9 @@
 package ro.invento.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,21 +18,27 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "users")
+@JsonRootName("user")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class User {
 
     @Id
     @NotNull
+    @JsonProperty("id")
     private UUID id;
 
     @NotBlank
     @Column(nullable = false)
+    @JsonProperty("name")
     private String name;
 
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
+    @JsonProperty("role")
     private Role role;
 
+    @JsonProperty("storeId")
     private UUID storeId;
 
     protected User() {
@@ -41,6 +51,7 @@ public class User {
         this.storeId = storeId;
     }
 
+    @JsonIgnore
     @AssertTrue(message = "Only managers and cashiers must be assigned to a store")
     public boolean isStoreAssignmentValid() {
         if (role == null) return true;

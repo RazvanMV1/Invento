@@ -1,5 +1,9 @@
 package ro.invento.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -14,24 +18,30 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "products")
+@JsonRootName("product")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Product {
 
     @Id
     @NotNull
+    @JsonProperty("id")
     private UUID id;
 
     @NotBlank
     @Column(nullable = false, unique = true)
+    @JsonProperty("sku")
     private String sku;
 
     @NotBlank
     @Column(nullable = false)
+    @JsonProperty("name")
     private String name;
 
     @NotNull
     @Valid
     @Convert(converter = MoneyConverter.class)
     @Column(precision = 12, scale = 2, nullable = false)
+    @JsonProperty("price")
     private Money price;
 
     protected Product() {
@@ -44,6 +54,7 @@ public class Product {
         this.price = price;
     }
 
+    @JsonIgnore
     @AssertTrue(message = "Product price must be positive")
     public boolean isPricePositive() {
         return price == null || price.amount() == null || price.amount().signum() > 0;

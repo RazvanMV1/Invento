@@ -1,5 +1,8 @@
 package ro.invento.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRootName;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -11,18 +14,23 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "stores")
+@JsonRootName("store")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class Store {
 
     @Id
     @NotNull
+    @JsonProperty("id")
     private UUID id;
 
     @NotBlank
     @Column(nullable = false)
+    @JsonProperty("name")
     private String name;
 
     @NotBlank
     @Column(nullable = false)
+    @JsonProperty("address")
     private String address;
 
     protected Store() {
